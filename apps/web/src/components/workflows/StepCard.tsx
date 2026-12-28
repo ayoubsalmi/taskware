@@ -88,6 +88,16 @@ export function StepCard({
               <span className="rounded-md border border-brand-500/20 bg-brand-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand-600 dark:text-brand-400">
                 {step.executorType === "agent" ? "AGENT PULL" : step.mappingMode}
               </span>
+              {Array.isArray(step.dependsOn) && (
+                <span className="rounded-md border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-600 dark:text-sky-400">
+                  {step.dependsOn.length === 0 ? "⚡ parallel root" : `↳ ${step.dependsOn.join(", ")}`}
+                </span>
+              )}
+              {step.runIf && (
+                <span className="max-w-[200px] truncate rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400" title={step.runIf}>
+                  if: {step.runIf}
+                </span>
+              )}
               {!step.isActive && (
                 <span className="rounded-md bg-gray-200 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-400">
                   Inactive

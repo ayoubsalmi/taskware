@@ -581,6 +581,69 @@ export function StepConfigDrawer({
                 )}
               </div>
 
+              {/* DAG Execution & Condition */}
+              <div className="space-y-3 rounded-xl border border-gray-200 p-3.5 dark:border-gray-800">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                  DAG Dependencies &amp; Condition
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...draft, dependsOn: null })}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                      draft.dependsOn === null
+                        ? "border-brand-500 bg-brand-500/15 text-brand-600 dark:text-brand-300"
+                        : "border-gray-200 text-gray-500 dark:border-gray-700"
+                    }`}
+                  >
+                    Sequential
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...draft, dependsOn: [] })}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                      Array.isArray(draft.dependsOn) && draft.dependsOn.length === 0
+                        ? "border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-300"
+                        : "border-gray-200 text-gray-500 dark:border-gray-700"
+                    }`}
+                  >
+                    Parallel Root
+                  </button>
+                  {previousStepKeys.map((pk) => {
+                    const selected = Array.isArray(draft.dependsOn) && draft.dependsOn.includes(pk);
+                    return (
+                      <button
+                        key={pk}
+                        type="button"
+                        onClick={() => {
+                          const cur = Array.isArray(draft.dependsOn) ? draft.dependsOn : [];
+                          const next = selected ? cur.filter((k) => k !== pk) : [...cur, pk];
+                          setDraft({ ...draft, dependsOn: next });
+                        }}
+                        className={`rounded-lg border px-2 py-1 font-mono text-[10px] font-semibold cursor-pointer ${
+                          selected
+                            ? "border-brand-500 bg-brand-500/15 text-brand-600 dark:text-brand-300"
+                            : "border-gray-200 text-gray-500 dark:border-gray-700"
+                        }`}
+                      >
+                        ↳ {pk}
+                      </button>
+                    );
+                  })}
+                </div>
+                <label className="block">
+                  <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    Run If Condition (optional)
+                  </span>
+                  <input
+                    value={draft.runIf}
+                    onChange={(e) => setDraft({ ...draft, runIf: e.target.value })}
+                    placeholder="e.g. {{steps.agent_merge.output.score}} >= 80"
+                    className="w-full rounded-lg border border-gray-200 bg-transparent px-2.5 py-1.5 font-mono text-xs dark:border-gray-800"
+                  />
+                </label>
+              </div>
+
               {/* Icon Theme Picker */}
               <div>
                 <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-400">

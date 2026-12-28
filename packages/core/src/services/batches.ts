@@ -1,7 +1,9 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, getPool } from "../db/client.js";
 import { batches, stepRuns, tasks, workflows, type NotificationBindingRow } from "../db/schema.js";
-import { enqueueBatchDispatch, enqueueStepExecute } from "../queue/boss.js";
+import { scheduleReadySteps } from "../dag/scheduler.js";
+import { publishLiveEvent } from "../events/live-bus.js";
+import { enqueueBatchDispatch } from "../queue/boss.js";
 import {
   validateAgainstSchema,
   ValidationError,
@@ -112,6 +114,7 @@ export async function createBatch(input: {
           stepKey: s.stepKey,
           stepName: s.name,
           orderIndex: s.orderIndex ?? idx + 1,
+          dependsOn: s.dependsOn ?? null,
           status: "PENDING",
           attempt: 0,
           logs: [],
@@ -153,21 +156,12 @@ export async function dispatchBatchSlots(batchId: string): Promise<number> {
   let launched = 0;
 
   for (const task of pendingTasks) {
-    const steps = await db
-      .select()
-      .from(stepRuns)
-      .where(eq(stepRuns.taskId, task.id))
-      .orderBy(asc(stepRuns.orderIndex));
-
-    const nextStep = steps.find((s) => s.status === "PENDING");
-    if (!nextStep) continue;
-
     await db
       .update(tasks)
       .set({ status: "RUNNING", startedAt: new Date(), updatedAt: new Date() })
       .where(and(eq(tasks.id, task.id), eq(tasks.status, "PENDING")));
 
-    await enqueueStepExecute({ stepRunId: nextStep.id, taskId: task.id });
+    await scheduleReadySteps(task.id);
     launched++;
   }
 
@@ -220,6 +214,8 @@ export async function rollupBatchStatus(batchId: string) {
     })
     .where(eq(batches.id, batchId))
     .returning();
+
+  await publishLiveEvent({ type: "batch", batchId, status });
 
   if (prevStatus !== status && isFinished) {
     const eventType =

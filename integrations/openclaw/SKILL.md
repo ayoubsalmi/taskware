@@ -37,6 +37,14 @@ For hybrid workflows (e.g. `hybrid-agent-enrichment`) where a step must run code
 4. If you hit a transient error, call `fail_step({ stepRunId, error, retryable: true })` to return the step to `WAITING_AGENT`.
 5. Expired leases are automatically reclaimed every minute by the worker, so progress survives context limits and restarts.
 
+## Authoring DAG Workflows via YAML
+
+Use `import_workflow_yaml({ yaml, upsert: true })` to create or update non-linear DAG workflows directly from YAML:
+
+- Set `dependsOn: [step_a, step_b]` to run independent steps in parallel and fan back in.
+- Set `runIf: "{{steps.agent_merge.output.score}} >= 80"` to conditionally branch (false branches are marked `SKIPPED`).
+- Starter templates: `examples/workflows/parallel-dag-demo.yaml` and `examples/workflows/github-repo-audit.yaml`.
+
 ## Attaching Outbound Notifications (Slack / Discord / Webhooks)
 
 1. Call `list_integrations` to discover configured destination IDs.

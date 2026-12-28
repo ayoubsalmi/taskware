@@ -53,6 +53,8 @@ export const structuredStepSchema = z
       .regex(/^[a-zA-Z0-9_-]+$/, "stepKey must contain only letters, numbers, - and _"),
     name: z.string().min(1).max(160),
     orderIndex: z.number().int().min(1).optional(),
+    dependsOn: z.array(z.string().min(1)).nullable().optional().default(null),
+    runIf: z.string().max(500).nullable().optional().default(null),
     executorType: z.enum(["http", "agent"]).default("http"),
     instructions: z.string().default(""),
     request: actionRequestSchema.default({
@@ -101,6 +103,8 @@ export const flexibleStepInputSchema = z.preprocess((raw) => {
     stepKey: obj.stepKey,
     name: obj.name,
     orderIndex: obj.orderIndex,
+    dependsOn: obj.dependsOn ?? null,
+    runIf: obj.runIf ?? null,
     executorType: obj.executorType ?? "http",
     instructions: obj.instructions ?? "",
     request: {
@@ -135,6 +139,8 @@ export function toStructuredStep(row: typeof workflowSteps.$inferSelect): Struct
     stepKey: row.stepKey,
     name: row.name,
     orderIndex: row.orderIndex,
+    dependsOn: row.dependsOn ?? null,
+    runIf: row.runIf ?? null,
     executorType: row.executorType === "agent" ? "agent" : "http",
     instructions: row.instructions ?? "",
     request: {
@@ -277,4 +283,9 @@ export const changePasswordBodySchema = z.object({
     .string()
     .min(12, "New password must be at least 12 characters.")
     .max(128),
+});
+
+export const importWorkflowYamlBodySchema = z.object({
+  yaml: z.string().min(1).max(200_000),
+  upsert: z.boolean().optional().default(true),
 });

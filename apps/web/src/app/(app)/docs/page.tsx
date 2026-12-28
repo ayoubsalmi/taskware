@@ -33,6 +33,7 @@ const MCP_TOOLS = [
   { name: "complete_step", args: "{ stepRunId, output, logs? }", desc: "Submit validated JSON output for a claimed agent step and advance the Task." },
   { name: "fail_step", args: "{ stepRunId, error, retryable?, logs? }", desc: "Report failure on a claimed agent step (retryable requeues to WAITING_AGENT)." },
   { name: "list_integrations", args: "{ activeOnly?: boolean }", desc: "List configured Slack, Discord, and Signed Webhook destinations." },
+  { name: "import_workflow_yaml", args: "{ yaml: string, upsert?: boolean }", desc: "Create or update a DAG workflow (dependsOn + runIf) from YAML." },
 ];
 
 const METHOD_BADGE: Record<string, string> = {
@@ -155,7 +156,7 @@ export default function DocsPage() {
           [
             { id: "integrations", label: "OpenClaw & OpenCode" },
             { id: "rest", label: "REST API v1" },
-            { id: "mcp", label: "MCP Server (15 Tools)" },
+            { id: "mcp", label: "MCP Server (16 Tools)" },
             { id: "mapper", label: "Action Contract & Mapper" },
             { id: "concepts", label: "Core Concepts" },
           ] as const
@@ -234,8 +235,12 @@ export default function DocsPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {[
             {
-              title: "Workflows & Structured Actions",
-              body: "A Workflow defines an ordered chain of HTTP Actions stored in Postgres. Every Action has a strict `request`, `retryPolicy`, and optional `contract` (`inputSchema`, `outputSchema`, `outputExtractPath`).",
+              title: "DAG Workflows (dependsOn + runIf) & YAML",
+              body: "A Workflow defines a non-linear DAG of HTTP and Agent steps stored in Postgres. Use `dependsOn` for parallel fan-out/fan-in and `runIf` for safe conditional branching (false branches become `SKIPPED`). Edit visually or via the YAML tab, REST (`import-yaml` / `export-yaml`), or MCP (`import_workflow_yaml`).",
+            },
+            {
+              title: "Real-Time Streaming (SSE)",
+              body: "PostgreSQL `LISTEN/NOTIFY` broadcasts task, batch, and step state transitions through `GET /api/v1/events` so Batch and Task pages update live without aggressive polling.",
             },
             {
               title: "Tasks & Batches (Multi-Task)",
@@ -279,6 +284,25 @@ export default function DocsPage() {
               <div><span className="text-brand-500">{`{{input.query | urlencode}}`}</span> — safe pipes (<code>urlencode</code>, <code>json</code>, <code>string</code>, <code>number</code>, <code>join(',')</code>)</div>
               <div><span className="text-brand-500">{`{{secrets.OPENAI_API_KEY}}`}</span> — decrypted at runtime, auto-redacted as <code>[REDACTED]</code> in logs</div>
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
+            <h2 className="text-base font-bold">DAG <code>dependsOn</code> &amp; <code>runIf</code> Conditions</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+              Declare upstream step keys in <code className="font-mono">dependsOn</code> to run steps in parallel and fan back in. Add a <code className="font-mono">runIf</code> expression evaluated by a safe AST parser (no <code className="font-mono">eval</code>) supporting <code className="font-mono">==</code>, <code className="font-mono">!=</code>, <code className="font-mono">&gt;</code>, <code className="font-mono">&gt;=</code>, <code className="font-mono">&lt;</code>, <code className="font-mono">&lt;=</code>, <code className="font-mono">&amp;&amp;</code>, <code className="font-mono">||</code>, <code className="font-mono">!</code>, <code className="font-mono">contains</code>, <code className="font-mono">startsWith</code>, <code className="font-mono">endsWith</code>, and <code className="font-mono">exists</code>. Steps whose condition evaluates to false are marked <code className="font-mono text-gray-500">SKIPPED</code>.
+            </p>
+            <pre className="mt-3 overflow-auto rounded-xl bg-gray-950 p-4 font-mono text-xs text-emerald-300 custom-scrollbar">{`- stepKey: agent_merge
+  executorType: agent
+  dependsOn: [fetch_primary, fetch_secondary]
+  instructions: Merge both outputs and return { summary, score }.
+
+- stepKey: finalize_high
+  executorType: http
+  dependsOn: [agent_merge]
+  runIf: "{{steps.agent_merge.output.score}} >= 80"
+  request:
+    method: POST
+    url: https://api.example.com/finalize`}</pre>
           </div>
         </div>
       )}

@@ -39,6 +39,7 @@ export default function TaskDetailPage({ params }: { params: Promise<{ id: strin
   const [retryTarget, setRetryTarget] = useState<StepRunView | null>(null);
   const [overrideText, setOverrideText] = useState("{}");
   const [retryError, setRetryError] = useState("");
+  const [live, setLive] = useState(false);
 
   const load = async () => {
     const res = await fetch(`/api/v1/tasks/${id}`);
@@ -50,8 +51,15 @@ export default function TaskDetailPage({ params }: { params: Promise<{ id: strin
 
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 2500);
-    return () => clearInterval(t);
+    const es = new EventSource(`/api/v1/events?taskId=${id}`);
+    es.onopen = () => setLive(true);
+    es.onmessage = () => void load();
+    es.onerror = () => setLive(false);
+    const t = setInterval(() => void load(), 15000);
+    return () => {
+      es.close();
+      clearInterval(t);
+    };
   }, [id]);
 
   const resume = async () => {
@@ -104,6 +112,12 @@ export default function TaskDetailPage({ params }: { params: Promise<{ id: strin
               {task.workflowName || "Task"} · <span className="font-mono text-lg text-gray-400">{task.id.slice(0, 8)}</span>
             </h1>
             <StatusBadge status={task.status} />
+            {live && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                Live
+              </span>
+            )}
           </div>
           {task.errorSummary && <p className="mt-1 text-xs text-rose-500">{task.errorSummary}</p>}
         </div>
@@ -135,6 +149,7 @@ export default function TaskDetailPage({ params }: { params: Promise<{ id: strin
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {task.steps.map((step, idx) => {
             const isCompleted = step.status === "COMPLETED";
+            const isSkipped = step.status === "SKIPPED";
             const isFailed = step.status === "FAILED";
             const isRunning = step.status === "RUNNING";
             const isWaitingAgent = step.status === "WAITING_AGENT";
@@ -145,29 +160,33 @@ export default function TaskDetailPage({ params }: { params: Promise<{ id: strin
                 className={`flex flex-col items-center justify-center rounded-xl border p-3 transition ${
                   isFailed
                     ? "border-rose-500/40 bg-rose-500/5"
-                    : isWaitingAgent
-                      ? "border-brand-500/50 bg-brand-500/10"
-                      : isRunning
-                        ? "border-blue-500/40 bg-blue-500/5"
-                        : isCompleted
-                          ? "border-brand-500/30 bg-brand-50/40 dark:bg-brand-500/10"
-                          : "border-gray-200 bg-gray-50/50 dark:border-gray-800 dark:bg-white/[0.01]"
+                    : isSkipped
+                      ? "border-slate-500/30 bg-slate-500/5 opacity-70"
+                      : isWaitingAgent
+                        ? "border-brand-500/50 bg-brand-500/10"
+                        : isRunning
+                          ? "border-blue-500/40 bg-blue-500/5"
+                          : isCompleted
+                            ? "border-brand-500/30 bg-brand-50/40 dark:bg-brand-500/10"
+                            : "border-gray-200 bg-gray-50/50 dark:border-gray-800 dark:bg-white/[0.01]"
                 }`}
               >
                 <div
                   className={`mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold ${
                     isCompleted
                       ? "bg-brand-500 text-white"
-                      : isFailed
-                        ? "bg-rose-500 text-white"
-                        : isWaitingAgent
-                          ? "animate-pulse bg-brand-500 text-white"
-                          : isRunning
-                            ? "animate-pulse bg-blue-500 text-white"
-                            : "bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                      : isSkipped
+                        ? "bg-slate-400 text-white dark:bg-slate-600"
+                        : isFailed
+                          ? "bg-rose-500 text-white"
+                          : isWaitingAgent
+                            ? "animate-pulse bg-brand-500 text-white"
+                            : isRunning
+                              ? "animate-pulse bg-blue-500 text-white"
+                              : "bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
                   }`}
                 >
-                  {isCompleted ? "✓" : isFailed ? "!" : idx + 1}
+                  {isCompleted ? "✓" : isSkipped ? "–" : isFailed ? "!" : idx + 1}
                 </div>
                 <span
                   className={`max-w-full truncate text-[11px] font-bold uppercase tracking-wide ${

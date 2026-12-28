@@ -28,6 +28,8 @@ export async function GET(request: Request) {
             stepKey: { type: "string", example: "enrich" },
             name: { type: "string", example: "Enrich Item" },
             orderIndex: { type: "integer", example: 2 },
+            dependsOn: { type: "array", items: { type: "string" }, nullable: true, example: ["fetch"] },
+            runIf: { type: "string", nullable: true, example: "{{steps.audit.output.score}} >= 80" },
             executorType: { type: "string", enum: ["http", "agent"], default: "http" },
             instructions: { type: "string", example: "Analyze metadata and return { summary, score }." },
             timeoutSeconds: { type: "integer", default: 60 },
@@ -103,6 +105,27 @@ export async function GET(request: Request) {
           tags: ["Workflows"],
           summary: "Dry-run or live-test a single Action step against sample JSON",
           responses: { "200": { description: "Resolved request + optional live result & schemaValidation" } },
+        },
+      },
+      "/api/v1/workflows/import-yaml": {
+        post: {
+          tags: ["Workflows"],
+          summary: "Create or update a DAG workflow from YAML",
+          responses: { "201": { description: "Imported" } },
+        },
+      },
+      "/api/v1/workflows/{id}/export-yaml": {
+        get: {
+          tags: ["Workflows"],
+          summary: "Export a workflow as YAML",
+          responses: { "200": { description: "YAML document" } },
+        },
+      },
+      "/api/v1/events": {
+        get: {
+          tags: ["Events"],
+          summary: "Server-Sent Events (SSE) stream backed by Postgres LISTEN/NOTIFY",
+          responses: { "200": { description: "text/event-stream" } },
         },
       },
       "/api/v1/batches": {

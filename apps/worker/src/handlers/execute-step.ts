@@ -2,15 +2,18 @@ import { and, asc, eq } from "drizzle-orm";
 import {
   enqueueBatchDispatch,
   enqueueStepExecute,
+  evaluateCondition,
   executeHttpStep,
   extractJsonPath,
   getDb,
   getDecryptedSecretsMap,
   notifyTaskEvent,
+  publishLiveEvent,
   redactSecrets,
   resolveStepRequest,
   resolveTemplate,
   rollupBatchStatus,
+  scheduleReadySteps,
   StepHttpError,
   stepRuns,
   tasks,
@@ -89,11 +92,26 @@ export async function handleExecuteStep(job: StepExecuteJob): Promise<void> {
   }
 
   const stepsContext: MapperContext["steps"] = {};
-  let prevOutput: unknown = task.inputData ?? {};
+  let linearPrevOutput: unknown = task.inputData ?? {};
   for (const s of allSteps) {
-    if (s.orderIndex < claimed.orderIndex && s.status === "COMPLETED") {
+    if (s.status === "COMPLETED") {
       stepsContext[s.stepKey] = { output: s.outputData, httpStatus: s.httpStatus };
-      prevOutput = s.outputData;
+      if (s.orderIndex < claimed.orderIndex) {
+        linearPrevOutput = s.outputData;
+      }
+    }
+  }
+
+  let prevOutput: unknown = linearPrevOutput;
+  if (Array.isArray(claimed.dependsOn)) {
+    if (claimed.dependsOn.length === 0) {
+      prevOutput = task.inputData ?? {};
+    } else if (claimed.dependsOn.length === 1) {
+      prevOutput = stepsContext[claimed.dependsOn[0]]?.output ?? task.inputData ?? {};
+    } else {
+      prevOutput = Object.fromEntries(
+        claimed.dependsOn.map((k) => [k, stepsContext[k]?.output ?? null])
+      );
     }
   }
 
@@ -116,6 +134,43 @@ export async function handleExecuteStep(job: StepExecuteJob): Promise<void> {
       attempt: claimed.attempt,
     },
   };
+
+  // Evaluate optional DAG `runIf` condition before running HTTP or pausing WAITING_AGENT
+  if (stepDef.runIf && stepDef.runIf.trim()) {
+    let shouldRun = false;
+    try {
+      shouldRun = evaluateCondition(stepDef.runIf, ctx);
+    } catch {
+      shouldRun = false;
+    }
+    if (!shouldRun) {
+      const skipLogs: StepLogEntry[] = [
+        ...(claimed.logs ?? []),
+        {
+          timestamp: logTime(),
+          level: "INFO",
+          message: `Condition not met (${stepDef.runIf}) — step SKIPPED.`,
+        },
+      ];
+      await db
+        .update(stepRuns)
+        .set({
+          status: "SKIPPED",
+          logs: skipLogs,
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(stepRuns.id, claimed.id));
+      await publishLiveEvent({
+        type: "task",
+        taskId: task.id,
+        batchId: task.batchId,
+        status: "RUNNING",
+      });
+      await scheduleReadySteps(task.id);
+      return;
+    }
+  }
 
   if (stepDef.executorType === "agent") {
     const usedSecrets = new Set<string>();
@@ -157,6 +212,12 @@ export async function handleExecuteStep(job: StepExecuteJob): Promise<void> {
     await notifyTaskEvent(task.id, "task.waiting_agent", {
       stepKey: claimed.stepKey,
       stepRunId: claimed.id,
+    });
+    await publishLiveEvent({
+      type: "task",
+      taskId: task.id,
+      batchId: task.batchId,
+      status: "RUNNING",
     });
     return;
   }
@@ -247,28 +308,13 @@ export async function handleExecuteStep(job: StepExecuteJob): Promise<void> {
 
     if (freshTask?.status === "CANCELLED") return;
 
-    const nextStep = allSteps.find(
-      (s) => s.orderIndex > claimed.orderIndex && s.status === "PENDING"
-    );
-
-    if (nextStep) {
-      await enqueueStepExecute({ stepRunId: nextStep.id, taskId: task.id });
-    } else {
-      await db
-        .update(tasks)
-        .set({
-          status: "COMPLETED",
-          errorSummary: null,
-          completedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(tasks.id, task.id));
-      if (task.batchId) {
-        await rollupBatchStatus(task.batchId);
-        await enqueueBatchDispatch(task.batchId);
-      }
-      await notifyTaskEvent(task.id, "task.completed");
-    }
+    await publishLiveEvent({
+      type: "task",
+      taskId: task.id,
+      batchId: task.batchId,
+      status: "RUNNING",
+    });
+    await scheduleReadySteps(task.id);
   } catch (err: unknown) {
     const stepErr =
       err instanceof StepHttpError
@@ -338,6 +384,12 @@ export async function handleExecuteStep(job: StepExecuteJob): Promise<void> {
       await notifyTaskEvent(task.id, "task.failed", {
         stepKey: claimed.stepKey,
         stepRunId: claimed.id,
+      });
+      await publishLiveEvent({
+        type: "task",
+        taskId: task.id,
+        batchId: task.batchId,
+        status: "FAILED",
       });
     }
   } finally {

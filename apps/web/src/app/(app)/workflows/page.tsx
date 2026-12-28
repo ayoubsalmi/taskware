@@ -23,6 +23,9 @@ export default function WorkflowsPage() {
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [exportWf, setExportWf] = useState<WorkflowSummary | null>(null);
+  const [yamlOpen, setYamlOpen] = useState(false);
+  const [yamlText, setYamlText] = useState("");
+  const [yamlError, setYamlError] = useState("");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const toast = (message: string, type: ToastItem["type"] = "success") => {
@@ -121,6 +124,16 @@ export default function WorkflowsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setYamlError("");
+              setYamlOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-50 dark:border-gray-800 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 cursor-pointer"
+          >
+            Import YAML
+          </button>
           <Link
             href="/batches/new"
             className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-50 dark:border-gray-800 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
@@ -342,6 +355,54 @@ export default function WorkflowsPage() {
         onClose={() => setExportWf(null)}
         workflow={exportWf}
       />
+
+      <ModalDialog open={yamlOpen} onClose={() => setYamlOpen(false)} title="Import Workflow YAML" maxWidthClass="max-w-2xl">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setYamlError("");
+            const res = await fetch("/api/v1/workflows/import-yaml", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ yaml: yamlText, upsert: true }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+              setYamlError(json.error?.message || "Invalid YAML");
+              return;
+            }
+            const wf = (json.data ?? json).workflow;
+            setYamlOpen(false);
+            router.push(`/workflows/${wf.id}`);
+          }}
+          className="space-y-4"
+        >
+          <textarea
+            required
+            rows={14}
+            placeholder="Paste a Taskware DAG workflow YAML definition..."
+            value={yamlText}
+            onChange={(e) => setYamlText(e.target.value)}
+            className="w-full rounded-xl border border-gray-200 bg-gray-950 p-3.5 font-mono text-xs text-emerald-300 dark:border-gray-800"
+          />
+          {yamlError && <p className="text-xs text-rose-500">{yamlError}</p>}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setYamlOpen(false)}
+              className="rounded-lg border border-gray-200 px-4 py-2 text-xs font-semibold dark:border-gray-800 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-500 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-600 cursor-pointer"
+            >
+              Import &amp; Open
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
 
       <ToastContainer toasts={toasts} />
     </div>

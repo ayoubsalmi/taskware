@@ -1,0 +1,89 @@
+slug: parallel-dag-demo
+name: Parallel DAG + Agent + Branch Demo
+description: Runs two HTTP fetches in parallel, fans in to an Agent Pull Step, then conditionally executes finalize_high or finalize_low.
+inputSchema:
+  type: object
+  required: [item]
+  properties:
+    item:
+      type: string
+      description: Item name to process in parallel
+isActive: true
+steps:
+  - stepKey: fetch_primary
+    name: Fetch Primary Metadata
+    executorType: http
+    dependsOn: []
+    request:
+      method: POST
+      url: http://127.0.0.1:4001/step1/fetch
+      bodyMode: template
+      body:
+        item: "{{input.item}}-primary"
+    retryPolicy:
+      maxRetries: 2
+      backoffSeconds: 2
+
+  - stepKey: fetch_secondary
+    name: Fetch Secondary Metadata
+    executorType: http
+    dependsOn: []
+    request:
+      method: POST
+      url: http://127.0.0.1:4001/step1/fetch
+      bodyMode: template
+      body:
+        item: "{{input.item}}-secondary"
+    retryPolicy:
+      maxRetries: 2
+      backoffSeconds: 2
+
+  - stepKey: agent_merge
+    name: Agent Merge & Score
+    executorType: agent
+    dependsOn: [fetch_primary, fetch_secondary]
+    instructions: Merge fetch_primary and fetch_secondary outputs and return { summary, score }.
+    retryPolicy:
+      maxRetries: 2
+      backoffSeconds: 5
+    contract:
+      outputSchema:
+        type: object
+        required: [summary, score]
+        properties:
+          summary: { type: string }
+          score: { type: number }
+
+  - stepKey: finalize_high
+    name: Finalize (High Score)
+    executorType: http
+    dependsOn: [agent_merge]
+    runIf: "{{steps.agent_merge.output.score}} >= 80"
+    request:
+      method: POST
+      url: http://127.0.0.1:4001/step3/finalize
+      bodyMode: template
+      body:
+        item: "{{input.item}}"
+        summary: "{{steps.agent_merge.output.summary}}"
+        score: "{{steps.agent_merge.output.score}}"
+    retryPolicy:
+      maxRetries: 2
+      backoffSeconds: 2
+
+  - stepKey: finalize_low
+    name: Finalize (Low Score)
+    executorType: http
+    dependsOn: [agent_merge]
+    runIf: "{{steps.agent_merge.output.score}} < 80"
+    request:
+      method: POST
+      url: http://127.0.0.1:4001/step3/finalize
+      bodyMode: template
+      body:
+        item: "{{input.item}}-low"
+        summary: "{{steps.agent_merge.output.summary}}"
+        score: "{{steps.agent_merge.output.score}}"
+    retryPolicy:
+      maxRetries: 2
+      backoffSeconds: 2

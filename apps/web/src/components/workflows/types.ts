@@ -15,6 +15,8 @@ export interface WorkflowStepDraft {
   stepKey: string;
   name: string;
   orderIndex: number;
+  dependsOn: string[] | null;
+  runIf: string;
   executorType: "http" | "agent";
   instructions: string;
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";

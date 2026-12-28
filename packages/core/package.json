@@ -24,6 +24,7 @@
     "drizzle-orm": "^0.45.4",
     "pg": "^8.16.0",
     "pg-boss": "^12.43.0",
+    "yaml": "^2.7.0",
     "zod": "^3.25.0"
   },
   "devDependencies": {

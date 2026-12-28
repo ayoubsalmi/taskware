@@ -13,6 +13,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm --filter @taskware/core test",
+    "test:integration": "node scripts/integration-test.mjs",
     "db:migrate": "pnpm --filter @taskware/core db:migrate",
     "db:seed": "pnpm --filter @taskware/core db:seed",
     "reset-password": "pnpm --filter @taskware/core reset-password",

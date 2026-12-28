@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb, getPool } from "../db/client.js";
 import { stepRuns, tasks, workflows, workflowSteps, type NotificationBindingRow } from "../db/schema.js";
+import { scheduleReadySteps } from "../dag/scheduler.js";
 import { enqueueBatchDispatch, enqueueStepExecute } from "../queue/boss.js";
 import { validateAgainstSchema, ValidationError } from "../validation/json-schema.js";
 import { notifyTaskEvent } from "./notification-hooks.js";
@@ -122,6 +123,7 @@ export async function createTask(input: {
           stepKey: s.stepKey,
           stepName: s.name,
           orderIndex: s.orderIndex ?? idx + 1,
+          dependsOn: s.dependsOn ?? null,
           status: "PENDING",
           attempt: 0,
           logs: [],
@@ -139,10 +141,7 @@ export async function createTask(input: {
       .update(tasks)
       .set({ status: "RUNNING", startedAt: new Date(), updatedAt: new Date() })
       .where(eq(tasks.id, created.task.id));
-    await enqueueStepExecute({
-      stepRunId: created.seededSteps[0].id,
-      taskId: created.task.id,
-    });
+    await scheduleReadySteps(created.task.id);
   }
 
   return {
@@ -209,7 +208,7 @@ export async function resumeTask(taskId: string, options?: { enqueue?: boolean }
     .where(eq(tasks.id, taskId));
 
   if (enqueue) {
-    await enqueueStepExecute({ stepRunId: nextStep.id, taskId });
+    await scheduleReadySteps(taskId);
   }
 
   return {
@@ -371,6 +370,7 @@ export async function getTaskDetails(
       stepKey: stepRuns.stepKey,
       stepName: stepRuns.stepName,
       orderIndex: stepRuns.orderIndex,
+      dependsOn: stepRuns.dependsOn,
       status: stepRuns.status,
       attempt: stepRuns.attempt,
       httpStatus: stepRuns.httpStatus,
@@ -386,6 +386,7 @@ export async function getTaskDetails(
       outputData: stepRuns.outputData,
       executorType: workflowSteps.executorType,
       instructions: workflowSteps.instructions,
+      runIf: workflowSteps.runIf,
     })
     .from(stepRuns)
     .leftJoin(workflowSteps, eq(stepRuns.workflowStepId, workflowSteps.id))
@@ -399,6 +400,8 @@ export async function getTaskDetails(
       stepKey: s.stepKey,
       stepName: s.stepName,
       orderIndex: s.orderIndex,
+      dependsOn: s.dependsOn ?? null,
+      runIf: s.runIf ?? null,
       executorType: s.executorType === "agent" ? "agent" : "http",
       instructions: s.instructions ?? "",
       status: s.status,

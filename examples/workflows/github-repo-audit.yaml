@@ -1,0 +1,65 @@
+slug: github-repo-audit
+name: GitHub Repo Audit (Parallel DAG + Agent)
+description: Fetches repository metadata and latest releases in parallel, pauses for an AI agent audit, then posts to a callback webhook when score >= 80.
+inputSchema:
+  type: object
+  required: [owner, repo]
+  properties:
+    owner: { type: string }
+    repo: { type: string }
+isActive: true
+steps:
+  - stepKey: fetch_repo
+    name: Fetch Repo Metadata
+    executorType: http
+    dependsOn: []
+    request:
+      method: GET
+      url: "https://api.github.com/repos/{{input.owner | urlencode}}/{{input.repo | urlencode}}"
+      headers:
+        Accept: application/vnd.github+json
+        User-Agent: Taskware-DAG/1.0
+    retryPolicy:
+      maxRetries: 2
+      backoffSeconds: 5
+
+  - stepKey: fetch_releases
+    name: Fetch Latest Releases
+    executorType: http
+    dependsOn: []
+    request:
+      method: GET
+      url: "https://api.github.com/repos/{{input.owner | urlencode}}/{{input.repo | urlencode}}/releases?per_page=3"
+      headers:
+        Accept: application/vnd.github+json
+        User-Agent: Taskware-DAG/1.0
+    retryPolicy:
+      maxRetries: 2
+      backoffSeconds: 5
+
+  - stepKey: agent_audit
+    name: Agent Security & Activity Audit
+    executorType: agent
+    dependsOn: [fetch_repo, fetch_releases]
+    instructions: Analyze repo metadata and recent releases, then return { summary, score (0-100) }.
+    contract:
+      outputSchema:
+        type: object
+        required: [summary, score]
+        properties:
+          summary: { type: string }
+          score: { type: number }
+
+  - stepKey: notify_highlight
+    name: Notify High-Score Repo
+    executorType: http
+    dependsOn: [agent_audit]
+    runIf: "{{steps.agent_audit.output.score}} >= 80"
+    request:
+      method: POST
+      url: https://httpbin.org/post
+      bodyMode: template
+      body:
+        repo: "{{input.owner}}/{{input.repo}}"
+        summary: "{{steps.agent_audit.output.summary}}"
+        score: "{{steps.agent_audit.output.score}}"

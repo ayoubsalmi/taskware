@@ -40,6 +40,9 @@ export default function WorkflowBuilderPage({ params }: { params: Promise<{ id: 
   const [exportOpen, setExportOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [defaultNotifications, setDefaultNotifications] = useState<NotificationBindingDraft[]>([]);
+  const [viewMode, setViewMode] = useState<"visual" | "yaml">("visual");
+  const [yamlText, setYamlText] = useState("");
+  const [yamlSaving, setYamlSaving] = useState(false);
 
   const [draggedStepId, setDraggedStepId] = useState<string | null>(null);
   const [draggedPresetIndex, setDraggedPresetIndex] = useState<number | null>(null);
@@ -86,6 +89,8 @@ export default function WorkflowBuilderPage({ params }: { params: Promise<{ id: 
               stepKey: String(s.stepKey),
               name: String(s.name),
               orderIndex: Number(s.orderIndex || idx + 1),
+              dependsOn: Array.isArray(s.dependsOn) ? (s.dependsOn as string[]) : null,
+              runIf: String(s.runIf || ""),
               executorType: s.executorType === "agent" ? "agent" : "http",
               instructions: String(s.instructions || ""),
               method: (req.method ?? s.method ?? "POST") as WorkflowStepDraft["method"],
@@ -124,6 +129,8 @@ export default function WorkflowBuilderPage({ params }: { params: Promise<{ id: 
           stepKey: s.stepKey,
           name: s.name,
           orderIndex: s.orderIndex,
+          dependsOn: s.dependsOn ?? null,
+          runIf: s.runIf?.trim() || null,
           executorType: s.executorType,
           instructions: s.instructions,
           timeoutSeconds: s.timeoutSeconds,
@@ -173,6 +180,8 @@ export default function WorkflowBuilderPage({ params }: { params: Promise<{ id: 
     stepKey: uniqueStepKey(preset.stepKeyBase, current),
     name: preset.name,
     orderIndex: current.length + 1,
+    dependsOn: null,
+    runIf: "",
     executorType: preset.executorType ?? "http",
     instructions: preset.instructions ?? "",
     method: preset.method,
@@ -263,6 +272,8 @@ export default function WorkflowBuilderPage({ params }: { params: Promise<{ id: 
       stepKey: uniqueStepKey(`step_${steps.length + 1}`, steps),
       name: "",
       orderIndex: steps.length + 1,
+      dependsOn: null,
+      runIf: "",
       executorType: "http",
       instructions: "",
       method: "POST",
@@ -314,6 +325,37 @@ export default function WorkflowBuilderPage({ params }: { params: Promise<{ id: 
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex rounded-lg border border-gray-200 bg-gray-100 p-0.5 dark:border-gray-800 dark:bg-white/5">
+            <button
+              type="button"
+              onClick={() => setViewMode("visual")}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                viewMode === "visual"
+                  ? "bg-white text-gray-900 shadow-xs dark:bg-brand-500 dark:text-white"
+                  : "text-gray-500 dark:text-gray-400"
+              }`}
+            >
+              Visual
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setViewMode("yaml");
+                const res = await fetch(`/api/v1/workflows/${id}/export-yaml?format=json`);
+                if (res.ok) {
+                  const json = await res.json();
+                  setYamlText((json.data ?? json).yaml || "");
+                }
+              }}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                viewMode === "yaml"
+                  ? "bg-white text-gray-900 shadow-xs dark:bg-brand-500 dark:text-white"
+                  : "text-gray-500 dark:text-gray-400"
+              }`}
+            >
+              YAML
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setNotifOpen(true)}
@@ -344,6 +386,57 @@ export default function WorkflowBuilderPage({ params }: { params: Promise<{ id: 
         </div>
       </div>
 
+      {/* Visual Builder or YAML Editor */}
+      {viewMode === "yaml" ? (
+        <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Edit DAG <code className="font-mono">dependsOn</code>, <code className="font-mono">runIf</code>, and actions directly in YAML. Saving validates against cycles and updates Postgres.
+            </p>
+            <div className="flex gap-2">
+              <a
+                href={`/api/v1/workflows/${id}/export-yaml`}
+                className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-white/5"
+              >
+                Download .yaml
+              </a>
+              <button
+                type="button"
+                disabled={yamlSaving}
+                onClick={async () => {
+                  setYamlSaving(true);
+                  try {
+                    const res = await fetch("/api/v1/workflows/import-yaml", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ yaml: yamlText, upsert: true }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) {
+                      showToast(json.error?.message || "Invalid YAML", "error");
+                      return;
+                    }
+                    showToast("YAML workflow saved", "success");
+                    window.location.reload();
+                  } finally {
+                    setYamlSaving(false);
+                  }
+                }}
+                className="rounded-lg bg-brand-500 px-4 py-1.5 text-xs font-semibold text-white hover:bg-brand-600 disabled:opacity-50 cursor-pointer"
+              >
+                {yamlSaving ? "Saving..." : "Save YAML"}
+              </button>
+            </div>
+          </div>
+          <textarea
+            rows={22}
+            value={yamlText}
+            onChange={(e) => setYamlText(e.target.value)}
+            className="w-full rounded-xl border border-gray-200 bg-gray-950 p-4 font-mono text-xs leading-relaxed text-emerald-300 focus:border-brand-500 focus:outline-none dark:border-gray-800"
+          />
+        </div>
+      ) : (
+      <>
       {/* Step Cards Stack */}
       <div className="space-y-3">
         {steps.map((step, index) => {
@@ -441,6 +534,8 @@ export default function WorkflowBuilderPage({ params }: { params: Promise<{ id: 
         }
         onCreateCustom={openNewStep}
       />
+      </>
+      )}
 
       <StepConfigDrawer
         open={drawerOpen}

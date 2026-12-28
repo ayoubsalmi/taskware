@@ -28,6 +28,7 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
   const { id } = use(params);
   const [batch, setBatch] = useState<BatchDetail | null>(null);
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState(false);
 
   const load = async () => {
     const res = await fetch(`/api/v1/batches/${id}`);
@@ -39,8 +40,15 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
 
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 3000);
-    return () => clearInterval(t);
+    const es = new EventSource(`/api/v1/events?batchId=${id}`);
+    es.onopen = () => setLive(true);
+    es.onmessage = () => void load();
+    es.onerror = () => setLive(false);
+    const t = setInterval(() => void load(), 15000);
+    return () => {
+      es.close();
+      clearInterval(t);
+    };
   }, [id]);
 
   const retryFailed = async () => {
@@ -75,6 +83,12 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
           <div className="mt-1 flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight">{batch.name}</h1>
             <StatusBadge status={batch.status} />
+            {live && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                Live
+              </span>
+            )}
           </div>
           <p className="mt-1 text-xs text-gray-500">
             {batch.workflowName} · Concurrency: {batch.concurrency}

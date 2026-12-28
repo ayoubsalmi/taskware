@@ -7,29 +7,33 @@ Meet Taskware — a self-hosted, resumable batch and AI pipeline orchestrator bu
 Define reusable HTTP and hybrid agent workflows once, with JSON Schema input validation and zero Redis or serverless lock-in.
 
 3
-00:00:18,683 --> 00:00:27,233
-Configure structured actions, encrypted secrets, retries, and output schemas visually — or let AI agents create them over MCP.
+00:00:18,683 --> 00:00:29,633
+Author non-linear DAG workflows visually or in clean YAML — with parallel fan-out, conditional run-if branches, encrypted secrets, and output schemas.
 
 4
-00:00:28,183 --> 00:00:38,303
+00:00:30,583 --> 00:00:40,703
 Run a multi-task batch across any JSON array. Flaky 503 errors auto-retry cleanly, while fatal 422 errors pause without losing upstream progress.
 
 5
-00:00:39,283 --> 00:00:47,873
+00:00:41,683 --> 00:00:50,273
 Inspect every step's JSON input, output, and logs. Step one is already cached and completed, so you never waste time or tokens re-running it.
 
 6
-00:00:48,850 --> 00:00:57,930
+00:00:51,250 --> 00:01:00,330
 Patch the failed step's input from the UI or via MCP retry step. Taskware resumes from Step two and completes the entire batch four out of four.
 
 7
-00:00:58,883 --> 00:01:12,253
+00:01:01,283 --> 00:01:14,653
 Need code or LLM reasoning on the agent's own machine? Agent Pull Steps pause in waiting-agent so OpenClaw or OpenCode can claim, execute locally, and submit schema-validated JSON.
 
 8
-00:01:13,217 --> 00:01:22,337
-Push lifecycle alerts to Slack, Discord, or HMAC-signed webhooks per workflow, batch, or task — with full delivery logs and one-click replay.
+00:01:15,617 --> 00:01:26,267
+Parallel steps fan out automatically, fan back in to an agent step, skip unmatched conditional branches cleanly, and stream progress live over server-sent events.
 
 9
-00:01:23,317 --> 00:01:33,117
-Self-hosted. Open source under AGPL 3.0. Fifteen MCP tools ready for OpenClaw and OpenCode. Start with docker compose up.
+00:01:27,217 --> 00:01:36,337
+Push lifecycle alerts to Slack, Discord, or HMAC-signed webhooks per workflow, batch, or task — with full delivery logs and one-click replay.
+
+10
+00:01:37,317 --> 00:01:46,707
+Self-hosted. Open source under AGPL 3.0. Sixteen MCP tools ready for OpenClaw and OpenCode. Start with docker compose up.

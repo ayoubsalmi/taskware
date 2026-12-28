@@ -12,6 +12,7 @@ import {
   getBatchDetails,
   getTaskDetails,
   getWorkflow,
+  importWorkflowFromYaml,
   listIntegrations,
   listWorkflows,
   notificationBindingSchema,
@@ -441,6 +442,29 @@ export function createTaskwareMcpServer(): McpServer {
           isActive: i.isActive,
         }))
       );
+    }
+  );
+
+  // 16. import_workflow_yaml
+  server.tool(
+    "import_workflow_yaml",
+    "Create or update a workflow (including parallel DAG dependsOn and runIf conditions) from a YAML definition.",
+    {
+      yaml: z.string().min(1),
+      upsert: z.boolean().optional().default(true),
+    },
+    async ({ yaml, upsert }) => {
+      const wf = await importWorkflowFromYaml(yaml, { upsert });
+      if (!wf) {
+        return { isError: true, content: [{ type: "text", text: "Failed to import workflow YAML." }] };
+      }
+      return jsonText({
+        id: wf.id,
+        slug: wf.slug,
+        name: wf.name,
+        stepCount: wf.stepCount,
+        dashboardUrl: `${appBaseUrl()}/workflows/${wf.id}`,
+      });
     }
   );
 

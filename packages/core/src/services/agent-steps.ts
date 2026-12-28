@@ -1,7 +1,9 @@
 import { and, asc, eq, isNotNull, lt } from "drizzle-orm";
 import { getDb, getPool } from "../db/client.js";
 import { stepRuns, tasks, workflowSteps, type StepLogEntry } from "../db/schema.js";
-import { enqueueBatchDispatch, enqueueStepExecute } from "../queue/boss.js";
+import { scheduleReadySteps } from "../dag/scheduler.js";
+import { publishLiveEvent } from "../events/live-bus.js";
+import { enqueueBatchDispatch } from "../queue/boss.js";
 import { extractJsonPath, validateAgainstSchema, ValidationError } from "../validation/json-schema.js";
 import { rollupBatchStatus } from "./batches.js";
 import { notifyTaskEvent } from "./notification-hooks.js";
@@ -257,48 +259,39 @@ export async function completeAgentStep(
     })
     .where(eq(stepRuns.id, step.id));
 
-  const allSteps = await db
-    .select()
-    .from(stepRuns)
-    .where(eq(stepRuns.taskId, task.id))
-    .orderBy(asc(stepRuns.orderIndex));
+  const sched = await scheduleReadySteps(task.id);
+  await publishLiveEvent({
+    type: "task",
+    taskId: task.id,
+    batchId: task.batchId,
+    status: sched.completed ? "COMPLETED" : "RUNNING",
+  });
 
-  const nextStep = allSteps.find((s) => s.orderIndex > step.orderIndex && s.status === "PENDING");
-  if (nextStep) {
-    await enqueueStepExecute({ stepRunId: nextStep.id, taskId: task.id });
+  if (sched.completed) {
     return {
       stepRunId: step.id,
       taskId: task.id,
       batchId: task.batchId,
       status: "COMPLETED" as const,
-      nextStepKey: nextStep.stepKey,
-      taskCompleted: false,
+      nextStepKey: null,
+      taskCompleted: true,
     };
   }
 
-  await db
-    .update(tasks)
-    .set({
-      status: "COMPLETED",
-      errorSummary: null,
-      completedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(tasks.id, task.id));
-
-  if (task.batchId) {
-    await rollupBatchStatus(task.batchId);
-    await enqueueBatchDispatch(task.batchId);
-  }
-  await notifyTaskEvent(task.id, "task.completed");
+  const allSteps = await db
+    .select({ stepKey: stepRuns.stepKey, status: stepRuns.status })
+    .from(stepRuns)
+    .where(eq(stepRuns.taskId, task.id))
+    .orderBy(asc(stepRuns.orderIndex));
+  const nextPending = allSteps.find((s) => s.status === "PENDING");
 
   return {
     stepRunId: step.id,
     taskId: task.id,
     batchId: task.batchId,
     status: "COMPLETED" as const,
-    nextStepKey: null,
-    taskCompleted: true,
+    nextStepKey: nextPending?.stepKey ?? null,
+    taskCompleted: false,
   };
 }
 

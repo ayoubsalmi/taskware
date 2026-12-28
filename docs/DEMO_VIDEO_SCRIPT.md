@@ -7,19 +7,20 @@ Ready-made deliverables generated from this script:
 
 ---
 
-## Storyboard (9 Scenes)
+## Storyboard (10 Scenes)
 
 | # | Scene | Visual | English Narration / Subtitles |
 |---|-------|--------|-------------------------------|
 | 1 | Intro | Title Card | Meet Taskware — a self-hosted, resumable batch and AI pipeline orchestrator built on a single PostgreSQL database. |
 | 2 | Workflows | `/workflows` | Define reusable HTTP and hybrid agent workflows once, with JSON Schema input validation and zero Redis or serverless lock-in. |
-| 3 | Visual Builder | `/workflows/:id` | Configure structured actions, encrypted secrets, retries, and output schemas visually — or let AI agents create them over MCP. |
+| 3 | Visual & YAML DAG | `/workflows/:id` (YAML tab) | Author non-linear DAG workflows visually or in clean YAML — with parallel fan-out, conditional run-if branches, encrypted secrets, and output schemas. |
 | 4 | Batch Execution | `/batches/:id` (3/4 FAILED) | Run a multi-task batch across any JSON array. Flaky 503 errors auto-retry cleanly, while fatal 422 errors pause without losing upstream progress. |
 | 5 | Step Debugger | `/tasks/:id` (Step 2 !) | Inspect every step's JSON input, output, and logs. Step one is already cached and completed, so you never waste time or tokens re-running it. |
 | 6 | Surgical Recovery | `/batches/:id` (4/4 COMPLETED) | Patch the failed step's input from the UI or via MCP retry step. Taskware resumes from Step two and completes the entire batch four out of four. |
 | 7 | Hybrid Agent Pull | `/tasks/:id` (`WAITING_AGENT`) | Need code or LLM reasoning on the agent's own machine? Agent Pull Steps pause in waiting-agent so OpenClaw or OpenCode can claim, execute locally, and submit schema-validated JSON. |
-| 8 | Integrations | `/integrations` | Push lifecycle alerts to Slack, Discord, or HMAC-signed webhooks per workflow, batch, or task — with full delivery logs and one-click replay. |
-| 9 | Outro / CTA | Outro Card | Self-hosted. Open source under AGPL 3.0. Fifteen MCP tools ready for OpenClaw and OpenCode. Start with docker compose up. |
+| 8 | Parallel DAG · Live SSE | `/tasks/:id` (`parallel-dag-demo`) | Parallel steps fan out automatically, fan back in to an agent step, skip unmatched conditional branches cleanly, and stream progress live over server-sent events. |
+| 9 | Integrations | `/integrations` | Push lifecycle alerts to Slack, Discord, or HMAC-signed webhooks per workflow, batch, or task — with full delivery logs and one-click replay. |
+| 10 | Outro / CTA | Outro Card | Self-hosted. Open source under AGPL 3.0. Sixteen MCP tools ready for OpenClaw and OpenCode. Start with docker compose up. |
 
 ---
 

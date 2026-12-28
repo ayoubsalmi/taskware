@@ -8,6 +8,27 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: taskware
+          POSTGRES_PASSWORD: taskware
+          POSTGRES_DB: taskware
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://taskware:taskware@127.0.0.1:5432/taskware
+      TASKWARE_ENCRYPTION_KEY: ci-test-encryption-key-32-bytes-long!
+      TASKWARE_SESSION_SECRET: ci-test-session-secret-32-bytes-long!
+      TASKWARE_ADMIN_EMAIL: admin@taskware.local
+      TASKWARE_ADMIN_PASSWORD: ci-admin-password-123
+      ALLOW_PRIVATE_NETWORKS: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -24,3 +45,5 @@ jobs:
       - run: pnpm --filter @taskware/worker build
       - run: pnpm --filter @taskware/mcp build
       - run: pnpm --filter @taskware/web build
+      - run: pnpm db:migrate
+      - run: pnpm test:integration

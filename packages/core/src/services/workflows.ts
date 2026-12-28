@@ -10,9 +10,11 @@ import {
   type StructuredStep,
 } from "../contracts/api-schemas.js";
 import { redactSecrets } from "../crypto/secrets.js";
+import { validateWorkflowDag } from "../dag/graph.js";
 import { executeHttpStep, StepHttpError } from "../executor/http-step.js";
 import { resolveStepRequest, resolveTemplate, type MapperContext } from "../mapper/resolver.js";
 import { extractJsonPath, validateAgainstSchema } from "../validation/json-schema.js";
+import { parseWorkflowYaml } from "../workflows/yaml.js";
 import { getDecryptedSecretsMap } from "./secrets.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,6 +31,8 @@ function toDbStepRow(workflowId: string, s: StructuredStep, idx: number) {
     stepKey: s.stepKey,
     name: s.name,
     orderIndex: s.orderIndex ?? idx + 1,
+    dependsOn: s.dependsOn ?? null,
+    runIf: s.runIf ?? null,
     executorType: s.executorType,
     instructions: s.instructions ?? "",
     method: s.request.method,
@@ -103,6 +107,7 @@ export async function getWorkflow(idOrSlug: string) {
 
 export async function createWorkflow(rawInput: WorkflowInput) {
   const input = createWorkflowBodySchema.parse(rawInput);
+  validateWorkflowDag(input.steps);
   const db = getDb();
 
   return db.transaction(async (tx) => {
@@ -140,6 +145,9 @@ export async function updateWorkflow(
   rawInput: z.input<typeof updateWorkflowBodySchema>
 ) {
   const input = updateWorkflowBodySchema.parse(rawInput);
+  if (input.steps !== undefined) {
+    validateWorkflowDag(input.steps);
+  }
   const existing = await getWorkflow(idOrSlug);
   if (!existing) return null;
 
@@ -193,6 +201,20 @@ export async function deleteWorkflow(idOrSlug: string): Promise<boolean> {
     .where(eq(workflows.id, existing.id))
     .returning({ id: workflows.id });
   return Boolean(deleted);
+}
+
+export async function importWorkflowFromYaml(
+  yamlText: string,
+  options?: { upsert?: boolean }
+) {
+  const parsed = parseWorkflowYaml(yamlText);
+  if (options?.upsert ?? true) {
+    const existing = await getWorkflow(parsed.slug);
+    if (existing) {
+      return updateWorkflow(existing.id, parsed);
+    }
+  }
+  return createWorkflow(parsed);
 }
 
 export async function exportWorkflowJson(idOrSlug: string) {

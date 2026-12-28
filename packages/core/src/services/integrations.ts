@@ -228,7 +228,7 @@ export async function emitLifecycleEvent(
       if (existing) continue;
     }
 
-    const [delivery] = await db
+    const inserted = await db
       .insert(integrationDeliveries)
       .values({
         integrationId: integ.id,
@@ -238,7 +238,11 @@ export async function emitLifecycleEvent(
         payload: event as unknown as Record<string, unknown>,
         status: "PENDING",
       })
+      .onConflictDoNothing()
       .returning();
+
+    const delivery = inserted[0];
+    if (!delivery) continue;
 
     await enqueueIntegrationDeliver(delivery.id, {
       singletonKey: `${integ.id}:${options.entityType}:${options.entityId}:${event.type}`,
