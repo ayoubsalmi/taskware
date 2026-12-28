@@ -1,0 +1,35 @@
+1
+00:00:00,250 --> 00:00:08,140
+Meet Taskware — a self-hosted, resumable batch and AI pipeline orchestrator built on a single PostgreSQL database.
+
+2
+00:00:09,117 --> 00:00:17,727
+Define reusable HTTP and hybrid agent workflows once, with JSON Schema input validation and zero Redis or serverless lock-in.
+
+3
+00:00:18,683 --> 00:00:27,233
+Configure structured actions, encrypted secrets, retries, and output schemas visually — or let AI agents create them over MCP.
+
+4
+00:00:28,183 --> 00:00:38,303
+Run a multi-task batch across any JSON array. Flaky 503 errors auto-retry cleanly, while fatal 422 errors pause without losing upstream progress.
+
+5
+00:00:39,283 --> 00:00:47,873
+Inspect every step's JSON input, output, and logs. Step one is already cached and completed, so you never waste time or tokens re-running it.
+
+6
+00:00:48,850 --> 00:00:57,930
+Patch the failed step's input from the UI or via MCP retry step. Taskware resumes from Step two and completes the entire batch four out of four.
+
+7
+00:00:58,883 --> 00:01:12,253
+Need code or LLM reasoning on the agent's own machine? Agent Pull Steps pause in waiting-agent so OpenClaw or OpenCode can claim, execute locally, and submit schema-validated JSON.
+
+8
+00:01:13,217 --> 00:01:22,337
+Push lifecycle alerts to Slack, Discord, or HMAC-signed webhooks per workflow, batch, or task — with full delivery logs and one-click replay.
+
+9
+00:01:23,317 --> 00:01:33,117
+Self-hosted. Open source under AGPL 3.0. Fifteen MCP tools ready for OpenClaw and OpenCode. Start with docker compose up.

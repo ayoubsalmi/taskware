@@ -1,0 +1,15 @@
+{
+  "mcp": {
+    "servers": {
+      "taskware": {
+        "command": "node",
+        "args": ["/ABSOLUTE/PATH/TO/taskware/apps/mcp/dist/stdio.js"],
+        "env": {
+          "DATABASE_URL": "postgresql://taskware:taskware@127.0.0.1:5439/taskware",
+          "TASKWARE_ENCRYPTION_KEY": "your-encryption-key",
+          "TASKWARE_APP_URL": "http://127.0.0.1:3000"
+        }
+      }
+    }
+  }
+}

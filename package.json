@@ -1,0 +1,21 @@
+{
+  "name": "taskware",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted, resumable Batch (Multi-Task) & HTTP/Agent pipeline orchestrator with a visual debugger and native MCP server.",
+  "license": "AGPL-3.0",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @taskware/demo-api --filter @taskware/worker --filter @taskware/mcp --filter @taskware/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @taskware/core test",
+    "db:migrate": "pnpm --filter @taskware/core db:migrate",
+    "db:seed": "pnpm --filter @taskware/core db:seed",
+    "reset-password": "pnpm --filter @taskware/core reset-password",
+    "demo:run": "node scripts/demo-video.mjs"
+  }
+}

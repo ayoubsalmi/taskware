@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-taskware}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taskware}
+      POSTGRES_DB: ${POSTGRES_DB:-taskware}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - taskware_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-taskware} -d ${POSTGRES_DB:-taskware}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  demo-api:
+    profiles: ["demo"]
+    build:
+      context: .
+      target: demo-api
+    environment:
+      DEMO_API_PORT: 4001
+    ports:
+      - "127.0.0.1:4001:4001"
+
+  worker:
+    build:
+      context: .
+      target: worker
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-taskware}:${POSTGRES_PASSWORD:-taskware}@postgres:5432/${POSTGRES_DB:-taskware}
+      TASKWARE_ENCRYPTION_KEY: ${TASKWARE_ENCRYPTION_KEY}
+      ALLOW_PRIVATE_NETWORKS: ${ALLOW_PRIVATE_NETWORKS:-false}
+      PAYLOAD_RETENTION_HOURS: ${PAYLOAD_RETENTION_HOURS:-48}
+      DEMO_API_URL: http://demo-api:4001
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mcp:
+    build:
+      context: .
+      target: mcp
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-taskware}:${POSTGRES_PASSWORD:-taskware}@postgres:5432/${POSTGRES_DB:-taskware}
+      TASKWARE_ENCRYPTION_KEY: ${TASKWARE_ENCRYPTION_KEY}
+      TASKWARE_APP_URL: http://localhost:3000
+      AUTH_DISABLED: ${AUTH_DISABLED:-false}
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 3002
+    ports:
+      - "127.0.0.1:3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-taskware}:${POSTGRES_PASSWORD:-taskware}@postgres:5432/${POSTGRES_DB:-taskware}
+      TASKWARE_ENCRYPTION_KEY: ${TASKWARE_ENCRYPTION_KEY}
+      TASKWARE_SESSION_SECRET: ${TASKWARE_SESSION_SECRET}
+      TASKWARE_ADMIN_EMAIL: ${TASKWARE_ADMIN_EMAIL:-admin@taskware.local}
+      TASKWARE_ADMIN_PASSWORD: ${TASKWARE_ADMIN_PASSWORD}
+      AUTH_DISABLED: ${AUTH_DISABLED:-false}
+      ALLOW_PRIVATE_NETWORKS: ${ALLOW_PRIVATE_NETWORKS:-false}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  taskware_pgdata:
